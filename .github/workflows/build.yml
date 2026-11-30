@@ -29,7 +29,7 @@ jobs:
           echo "android.jar: $JAR"
           mkdir -p build/obj
           javac --release 8 -cp "$JAR" -d build/obj app/src/main/java/com/example/capsprobe/ProbeActivity.java
-          "$BT/d8" --lib "$JAR" --min-api 21 --output build/ app/src/main/java/com/example/capsprobe/*.class
+          "$BT/d8" --lib "$JAR" --min-api 21 --output build/ build/obj/com/example/capsprobe/*.class
           "$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest app/src/main/AndroidManifest.xml
           (cd build && zip -q unsigned.apk classes.dex)
           "$BT/zipalign" -p -f 4 build/unsigned.apk build/aligned.apk
