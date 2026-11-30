@@ -2,11 +2,7 @@ name: Build CapsProbe
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: write
+    branches: [ "main" ]
 
 jobs:
   build:
@@ -19,9 +15,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Show files
+        run: find . -type f -not -path './.git/*'
+
       - name: Build APK
         run: |
-          set -e
+          set -ex
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BT="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -n 1)"
           PLAT="$(ls "$SDK/platforms" | grep -E '^android-[0-9]+$' | sort -V | tail -n 1)"
@@ -29,26 +28,11 @@ jobs:
           echo "build-tools: $BT"
           echo "android.jar: $JAR"
           mkdir -p build/obj
-          javac --release 8 -cp "$JAR" -d build/obj src/com/example/capsprobe/ProbeActivity.java
-          "$BT/d8" --lib "$JAR" --min-api 21 --output build $(find build/obj -name '*.class')
-          "$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 21 --target-sdk-version 33
+          javac --release 8 -cp "$JAR" -d build/obj app/src/main/java/com/example/capsprobe/ProbeActivity.java
+          "$BT/d8" --lib "$JAR" --min-api 21 --output build/ app/src/main/java/com/example/capsprobe/*.class
+          "$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest app/src/main/AndroidManifest.xml
           (cd build && zip -q unsigned.apk classes.dex)
           "$BT/zipalign" -p -f 4 build/unsigned.apk build/aligned.apk
-          keytool -genkeypair -keystore build/debug.keystore -storepass android -keypass android \
-            -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Debug"
-          "$BT/apksigner" sign --ks build/debug.keystore --ks-pass pass:android --key-pass pass:android \
-            --out capsprobe.apk build/aligned.apk
+          keytool -genkeypair -keystore build/keystore.jks -storepass password -keypass password -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android,O=Android,C=US"
+          "$BT/apksigner" sign --ks build/keystore.jks --ks-pass pass:password --out capsprobe.apk build/aligned.apk
           ls -l capsprobe.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: capsprobe-apk
-          path: capsprobe.apk
-
-      - name: Publish release (direct APK download)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "probe-${{ github.run_number }}" capsprobe.apk \
-            --title "CapsProbe ${{ github.run_number }}" --notes "Debug build"
-        
