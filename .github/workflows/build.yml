@@ -30,14 +30,14 @@ jobs:
           PLAT="$(ls "$SDK/platforms" | grep -E '^android-[0-9]+$' | sort -V | tail -n 1)"
           JAR="$SDK/platforms/$PLAT/android.jar"
           mkdir -p build/obj
-          javac --release 8 -cp "$JAR" -d build/obj app/src/main/java/com/example/capsprobe/ProbeActivity.javajavac --release 8 -cp "$JAR" -d build/obj app/src/main/java/com/example/capsprobe/ProbeActivity.java
+          javac --release 8 -cp "$JAR" -d build/obj app/src/main/java/com/example/capsprobe/ProbeActivity.java
           "$BT/d8" --lib "$JAR" --min-api 21 --output build $(find build/obj -name '*.class')
           "$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 21 --target-sdk-version 33
           (cd build && zip -q unsigned.apk classes.dex)
           "$BT/zipalign" -p -f 4 build/unsigned.apk build/aligned.apk
           keytool -genkeypair -keystore build/debug.keystore -storepass android -keypass android \
             -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Debug"
-          "$BT/apksigner" sign --ks build/debug.keystore --ks-pass pass:android --key-pass pass:android \
+          "$BT/apksigner" sign --ks build/debug.keystore --k
             --out capsprobe.apk build/aligned.apk
           ls -l capsprobe.apk
 
@@ -52,3 +52,4 @@ jobs:
         run: |
           gh release create "probe-${{ github.run_number }}" capsprobe.apk \
             --title "CapsProbe ${{ github.run_number }}" --notes "Debug build"
+            
